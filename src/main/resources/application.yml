@@ -26,7 +26,7 @@ ai:
   api:
     url: https://token-plan-sgp.xiaomimimo.com/v1/chat/completions
     key: ${AI_API_KEY}
-    model: mimo-v2.5-pro
+    model: mimo-v2.5
 
 logging:
   level:

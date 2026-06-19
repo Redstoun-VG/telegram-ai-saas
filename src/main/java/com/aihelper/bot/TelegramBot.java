@@ -1,15 +1,20 @@
 package com.aihelper.bot;
 
+import com.aihelper.service.ChatMessageService;
+import com.aihelper.service.MimoService;
 import com.aihelper.service.UserService;
+import com.aihelper.entity.User;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
-import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
-import com.aihelper.service.MimoService;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Slf4j
 @Component
@@ -18,15 +23,18 @@ public class TelegramBot extends TelegramLongPollingBot {
     private final String botName;
     private final UserService userService;
     private final MimoService mimoService;
+    private final ChatMessageService chatMessageService;
 
     public TelegramBot(@Value("${telegram.bot.token}") String botToken,
                        @Value("${telegram.bot.username}") String botName,
                        UserService userService,
-                       MimoService mimoService) {
+                       MimoService mimoService,
+                       ChatMessageService chatMessageService) {
         super(botToken);
         this.botName = botName;
         this.userService = userService;
         this.mimoService = mimoService;
+        this.chatMessageService = chatMessageService;
     }
 
     @Override
@@ -49,28 +57,36 @@ public class TelegramBot extends TelegramLongPollingBot {
             return;
         }
 
+        Long telegramId = update.getMessage().getFrom().getId();
+        Optional<User> userOpt = userService.findByTelegramId(telegramId);
+
+        if (userOpt.isEmpty()) {
+            sendMessage(chatId, "Пожалуйста, сначала нажмите /start");
+            return;
+        }
+
+        User user = userOpt.get();
+
         try {
+            chatMessageService.saveUserMessage(user, text);
 
-            sendMessage(chatId, "⏳ Думаю...");
+            List<Map<String, String>> context = chatMessageService.buildContext(user);
 
-            String response = mimoService.ask(text);
+            String response = mimoService.ask(context);
+
+            chatMessageService.saveAssistantMessage(user, response);
 
             sendMessage(chatId, response);
 
         } catch (Exception e) {
-
-            log.error("Error processing message", e);
-
-            sendMessage(
-                    chatId,
-                    "Произошла ошибка при обращении к AI."
-            );
+            log.error("Error processing message for telegramId={}", telegramId, e);
+            sendMessage(chatId, "Произошла ошибка при обращении к AI.");
         }
     }
 
     private void handleStart(Update update) {
         Long chatId = update.getMessage().getChatId();
-        User telegramUser = update.getMessage().getFrom();
+        org.telegram.telegrambots.meta.api.objects.User telegramUser = update.getMessage().getFrom();
 
         userService.registerUser(
                 telegramUser.getId(),

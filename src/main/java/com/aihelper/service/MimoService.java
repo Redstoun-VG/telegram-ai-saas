@@ -18,21 +18,13 @@ public class MimoService {
     private final AiProperties aiProperties;
 
     @SuppressWarnings("unchecked")
-    public String ask(String prompt) {
-
-        log.info("Mimo URL: {}", aiProperties.getUrl());
-        log.info("Mimo Model: {}", aiProperties.getModel());
-        log.info("API Key exists: {}", aiProperties.getKey() != null);
-        log.info("API Key length: {}", aiProperties.getKey() == null ? 0 : aiProperties.getKey().length());
+    public String ask(List<Map<String, String>> messages) {
+        long start = System.currentTimeMillis();
 
         Map<String, Object> request = Map.of(
                 "model", aiProperties.getModel(),
-                "messages", List.of(
-                        Map.of(
-                                "role", "user",
-                                "content", prompt
-                        )
-                )
+                "max_tokens", 500,
+                "messages", messages
         );
 
         try {
@@ -44,15 +36,39 @@ public class MimoService {
                     .retrieve()
                     .body(Map.class);
 
+            if (response == null) {
+                log.error("MiMo API returned null response");
+                return "Ошибка: пустой ответ от AI.";
+            }
+
             List<Map<String, Object>> choices =
                     (List<Map<String, Object>>) response.get("choices");
 
-            Map<String, Object> firstChoice = choices.get(0);
+            if (choices == null || choices.isEmpty()) {
+                log.error("MiMo API returned empty choices. Response: {}", response);
+                return "Ошибка: AI не вернул ответ.";
+            }
 
+            Map<String, Object> firstChoice = choices.get(0);
             Map<String, Object> message =
                     (Map<String, Object>) firstChoice.get("message");
 
-            return (String) message.get("content");
+            if (message == null) {
+                log.error("MiMo API returned null message. Choice: {}", firstChoice);
+                return "Ошибка: повреждённый ответ от AI.";
+            }
+
+            String content = (String) message.get("content");
+            log.info("AI response time: {} ms, tokens: {}",
+                    System.currentTimeMillis() - start,
+                    response.get("usage"));
+
+            if (content == null || content.isBlank()) {
+                log.warn("MiMo API returned empty content");
+                return "AI вернул пустой ответ.";
+            }
+
+            return content;
 
         } catch (Exception e) {
             log.error("Mimo API error", e);
