@@ -50,6 +50,10 @@ public class TariffService {
         return limits;
     }
 
+    public long getMessagesUsedToday(User user) {
+                return countToday(user);
+            }
+
     private long countToday(User user) {
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
         return tokenUsageRepository.countByUserAndCreatedAtAfter(user, startOfDay);

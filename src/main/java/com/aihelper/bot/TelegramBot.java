@@ -1,5 +1,6 @@
 package com.aihelper.bot;
 
+import com.aihelper.config.TariffProperties;
 import com.aihelper.service.ChatMessageService;
 import com.aihelper.service.MimoService;
 import com.aihelper.service.TariffService;
@@ -61,6 +62,11 @@ public class TelegramBot extends TelegramLongPollingBot {
             return;
         }
 
+        if ("/profile".equals(text)) {
+                        handleProfile(update);
+                        return;
+                    }
+
         Long telegramId = update.getMessage().getFrom().getId();
         Optional<User> userOpt = userService.findByTelegramId(telegramId);
 
@@ -79,6 +85,8 @@ public class TelegramBot extends TelegramLongPollingBot {
             return;
         }
 
+
+
         try {
             chatMessageService.saveUserMessage(user, text);
 
@@ -95,6 +103,43 @@ public class TelegramBot extends TelegramLongPollingBot {
             sendMessage(chatId, "Произошла ошибка при обращении к AI.");
         }
     }
+
+        private void handleProfile(Update update) {
+                Long chatId = update.getMessage().getChatId();
+                Long telegramId = update.getMessage().getFrom().getId();
+                Optional<User> userOpt = userService.findByTelegramId(telegramId);
+
+                        if (userOpt.isEmpty()) {
+                        sendMessage(chatId, "Пожалуйста, сначала нажмите /start");
+                        return;
+                    }
+
+                        User user = userOpt.get();
+                TariffProperties.PlanLimits limits = tariffService.getPlanLimits(user);
+                long used = tariffService.getMessagesUsedToday(user);
+                int remaining = tariffService.getMessagesRemaining(user);
+
+                        String profile = String.format("""
+                👤 Ваш профиль
+
+                Тариф: %s
+
+                📨 Сообщения сегодня: %d / %d
+                📊 Осталось: %d
+
+                🤖 max_tokens: %d
+                💬 Контекст: %d сообщений
+                """,
+                                user.getSubscriptionPlan(),
+                                used, limits.getMessagesPerDay(),
+                                remaining,
+                                limits.getMaxTokens(),
+                                limits.getContextMessages());
+
+                        sendMessage(chatId, profile);
+            }
+
+
 
     private void handleStart(Update update) {
         Long chatId = update.getMessage().getChatId();
