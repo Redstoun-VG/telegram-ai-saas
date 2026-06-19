@@ -2,6 +2,7 @@ package com.aihelper.bot;
 
 import com.aihelper.service.ChatMessageService;
 import com.aihelper.service.MimoService;
+import com.aihelper.service.TariffService;
 import com.aihelper.service.UserService;
 import com.aihelper.entity.User;
 import lombok.extern.slf4j.Slf4j;
@@ -24,17 +25,20 @@ public class TelegramBot extends TelegramLongPollingBot {
     private final UserService userService;
     private final MimoService mimoService;
     private final ChatMessageService chatMessageService;
+    private final TariffService tariffService;
 
     public TelegramBot(@Value("${telegram.bot.token}") String botToken,
                        @Value("${telegram.bot.username}") String botName,
                        UserService userService,
                        MimoService mimoService,
-                       ChatMessageService chatMessageService) {
+                       ChatMessageService chatMessageService,
+                       TariffService tariffService) {
         super(botToken);
         this.botName = botName;
         this.userService = userService;
         this.mimoService = mimoService;
         this.chatMessageService = chatMessageService;
+        this.tariffService = tariffService;
     }
 
     @Override
@@ -66,6 +70,14 @@ public class TelegramBot extends TelegramLongPollingBot {
         }
 
         User user = userOpt.get();
+
+        if (!tariffService.canSendMessage(user)) {
+            sendMessage(chatId,
+                    "⚠️ Дневной лимит сообщений исчерпан.\n" +
+                            "Тариф: " + user.getSubscriptionPlan() + "\n" +
+                            "Лимит обновится завтра.");
+            return;
+        }
 
         try {
             chatMessageService.saveUserMessage(user, text);
