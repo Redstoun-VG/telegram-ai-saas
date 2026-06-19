@@ -33,6 +33,10 @@ public class User {
     @Column(name = "role", nullable = false)
     private Role role;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "subscription_plan", nullable = false)
+    private SubscriptionPlan subscriptionPlan;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

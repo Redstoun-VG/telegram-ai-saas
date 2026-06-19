@@ -1,6 +1,7 @@
 package com.aihelper.service;
 
 import com.aihelper.entity.Role;
+import com.aihelper.entity.SubscriptionPlan;
 import com.aihelper.entity.User;
 import com.aihelper.repository.UserRepository;
 import jakarta.transaction.Transactional;
@@ -36,6 +37,7 @@ public class UserService {
                 .username(username)
                 .firstName(firstName)
                 .role(Role.USER)
+                .subscriptionPlan(SubscriptionPlan.FREE)
                 .lastActiveAt(LocalDateTime.now())
                 .build();
 
