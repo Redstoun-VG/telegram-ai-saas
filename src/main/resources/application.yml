@@ -28,6 +28,21 @@ ai:
     key: ${AI_API_KEY}
     model: mimo-v2.5
 
+tariff:
+  plans:
+    FREE:
+      messages-per-day: 30
+      max-tokens: 512
+      context-messages: 5
+    PREMIUM:
+      messages-per-day: 200
+      max-tokens: 2048
+      context-messages: 15
+    VIP:
+      messages-per-day: 1000
+      max-tokens: 4096
+      context-messages: 30
+
 logging:
   level:
     com.aihelper: DEBUG
