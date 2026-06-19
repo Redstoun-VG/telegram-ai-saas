@@ -72,7 +72,7 @@ public class TelegramBot extends TelegramLongPollingBot {
 
             List<Map<String, String>> context = chatMessageService.buildContext(user);
 
-            String response = mimoService.ask(context);
+            String response = mimoService.ask(user, context);
 
             chatMessageService.saveAssistantMessage(user, response);
 

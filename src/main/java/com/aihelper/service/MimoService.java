@@ -1,6 +1,7 @@
 package com.aihelper.service;
 
 import com.aihelper.config.AiProperties;
+import com.aihelper.entity.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -16,9 +17,10 @@ public class MimoService {
 
     private final RestClient restClient;
     private final AiProperties aiProperties;
+    private final TokenUsageService tokenUsageService;
 
     @SuppressWarnings("unchecked")
-    public String ask(List<Map<String, String>> messages) {
+    public String ask(User user, List<Map<String, String>> messages) {
         long start = System.currentTimeMillis();
 
         Map<String, Object> request = Map.of(
@@ -58,10 +60,14 @@ public class MimoService {
                 return "Ошибка: повреждённый ответ от AI.";
             }
 
+            // Сохранить статистику токенов
+            Map<String, Object> usage = (Map<String, Object>) response.get("usage");
+                tokenUsageService.saveUsage(user, usage, aiProperties.getModel());
+
             String content = (String) message.get("content");
             log.info("AI response time: {} ms, tokens: {}",
                     System.currentTimeMillis() - start,
-                    response.get("usage"));
+                    usage);
 
             if (content == null || content.isBlank()) {
                 log.warn("MiMo API returned empty content");
