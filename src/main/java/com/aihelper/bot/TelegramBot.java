@@ -1,11 +1,11 @@
 package com.aihelper.bot;
 
 import com.aihelper.config.TariffProperties;
+import com.aihelper.entity.User;
 import com.aihelper.service.ChatMessageService;
 import com.aihelper.service.MimoService;
 import com.aihelper.service.TariffService;
 import com.aihelper.service.UserService;
-import com.aihelper.entity.User;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -63,9 +63,24 @@ public class TelegramBot extends TelegramLongPollingBot {
         }
 
         if ("/profile".equals(text)) {
-                        handleProfile(update);
-                        return;
-                    }
+            handleProfile(update);
+            return;
+        }
+
+        if ("/adm".equals(text)) {
+            handleAdm(update);
+            return;
+        }
+
+        if ("/users".equals(text)) {
+            handleUsers(update);
+            return;
+        }
+
+        if ("/stats".equals(text)) {
+            handleStats(update);
+            return;
+        }
 
         Long telegramId = update.getMessage().getFrom().getId();
         Optional<User> userOpt = userService.findByTelegramId(telegramId);
@@ -85,8 +100,6 @@ public class TelegramBot extends TelegramLongPollingBot {
             return;
         }
 
-
-
         try {
             chatMessageService.saveUserMessage(user, text);
 
@@ -105,22 +118,74 @@ public class TelegramBot extends TelegramLongPollingBot {
         }
     }
 
-        private void handleProfile(Update update) {
-                Long chatId = update.getMessage().getChatId();
-                Long telegramId = update.getMessage().getFrom().getId();
-                Optional<User> userOpt = userService.findByTelegramId(telegramId);
+    // ========================
+    //      ADMIN PANEL
+    // ========================
 
-                        if (userOpt.isEmpty()) {
-                        sendMessage(chatId, "Пожалуйста, сначала нажмите /start");
-                        return;
-                    }
+    private boolean isAdmin(Update update) {
+        Long telegramId = update.getMessage().getFrom().getId();
+        Optional<User> userOpt = userService.findByTelegramId(telegramId);
+        return userOpt.isPresent() && userOpt.get().getRole() == com.aihelper.entity.Role.ADMIN;
+    }
 
-                        User user = userOpt.get();
-                TariffProperties.PlanLimits limits = tariffService.getPlanLimits(user);
-                long used = tariffService.getMessagesUsedToday(user);
-                int remaining = tariffService.getMessagesRemaining(user);
+    private void handleAdm(Update update) {
+        Long chatId = update.getMessage().getChatId();
 
-                        String profile = String.format("""
+        if (!isAdmin(update)) {
+            sendMessage(chatId, "⛔ Нет доступа.");
+            return;
+        }
+
+        sendMessage(chatId, "🛠 Панель администратора\n\n" +
+                "/users — пользователи\n" +
+                "/stats — статистика");
+    }
+
+    private void handleUsers(Update update) {
+        Long chatId = update.getMessage().getChatId();
+
+        if (!isAdmin(update)) {
+            sendMessage(chatId, "⛔ Нет доступа.");
+            return;
+        }
+
+        long total = userService.countAllUsers();
+        sendMessage(chatId, "👥 Всего пользователей: " + total);
+    }
+
+    private void handleStats(Update update) {
+        Long chatId = update.getMessage().getChatId();
+
+        if (!isAdmin(update)) {
+            sendMessage(chatId, "⛔ Нет доступа.");
+            return;
+        }
+
+        long totalUsers = userService.countAllUsers();
+        sendMessage(chatId, String.format(
+                "📊 Статистика\n\n👥 Пользователей: %d", totalUsers));
+    }
+
+    // ========================
+    //    USER COMMANDS
+    // ========================
+
+    private void handleProfile(Update update) {
+        Long chatId = update.getMessage().getChatId();
+        Long telegramId = update.getMessage().getFrom().getId();
+        Optional<User> userOpt = userService.findByTelegramId(telegramId);
+
+        if (userOpt.isEmpty()) {
+            sendMessage(chatId, "Пожалуйста, сначала нажмите /start");
+            return;
+        }
+
+        User user = userOpt.get();
+        TariffProperties.PlanLimits limits = tariffService.getPlanLimits(user);
+        long used = tariffService.getMessagesUsedToday(user);
+        int remaining = tariffService.getMessagesRemaining(user);
+
+        String profile = String.format("""
                 👤 Ваш профиль
 
                 Тариф: %s
@@ -131,16 +196,14 @@ public class TelegramBot extends TelegramLongPollingBot {
                 🤖 max_tokens: %d
                 💬 Контекст: %d сообщений
                 """,
-                                user.getSubscriptionPlan(),
-                                used, limits.getMessagesPerDay(),
-                                remaining,
-                                limits.getMaxTokens(),
-                                limits.getContextMessages());
+                user.getSubscriptionPlan(),
+                used, limits.getMessagesPerDay(),
+                remaining,
+                limits.getMaxTokens(),
+                limits.getContextMessages());
 
-                        sendMessage(chatId, profile);
-            }
-
-
+        sendMessage(chatId, profile);
+    }
 
     private void handleStart(Update update) {
         Long chatId = update.getMessage().getChatId();
@@ -155,9 +218,13 @@ public class TelegramBot extends TelegramLongPollingBot {
         sendMessage(chatId, "Привет, " + telegramUser.getFirstName() + "!\nЯ AI Helper Bot.");
     }
 
+    // ========================
+    //     SEND HELPERS
+    // ========================
+
     private void sendMessage(Long chatId, String text) {
         SendMessage message = new SendMessage();
-        message.setChatId(chatId.toString());
+        message.setChatId(String.valueOf(chatId));
         message.setText(text);
 
         try {

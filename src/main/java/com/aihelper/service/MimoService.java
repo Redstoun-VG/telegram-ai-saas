@@ -18,6 +18,7 @@ public class MimoService {
     private final RestClient restClient;
     private final AiProperties aiProperties;
     private final TokenUsageService tokenUsageService;
+    private final TariffService tariffService;
 
     @SuppressWarnings("unchecked")
     public String ask(User user, List<Map<String, String>> messages) {
@@ -25,7 +26,7 @@ public class MimoService {
 
         Map<String, Object> request = Map.of(
                 "model", aiProperties.getModel(),
-                "max_tokens", 500,
+                "max_tokens", tariffService.getMaxTokens(user),
                 "messages", messages
         );
 

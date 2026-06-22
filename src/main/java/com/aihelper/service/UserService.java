@@ -60,4 +60,8 @@ public class UserService {
             userRepository.save(user);
         });
     }
+
+    public long countAllUsers() {
+        return userRepository.count();
+    }
 }
