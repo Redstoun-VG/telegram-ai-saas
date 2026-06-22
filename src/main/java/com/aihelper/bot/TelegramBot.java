@@ -82,6 +82,11 @@ public class TelegramBot extends TelegramLongPollingBot {
             return;
         }
 
+        if ("/usage".equals(text)) {
+            handleUsage(update);
+            return;
+        }
+
         Long telegramId = update.getMessage().getFrom().getId();
         Optional<User> userOpt = userService.findByTelegramId(telegramId);
 
@@ -89,6 +94,8 @@ public class TelegramBot extends TelegramLongPollingBot {
             sendMessage(chatId, "Пожалуйста, сначала нажмите /start");
             return;
         }
+
+
 
         User user = userOpt.get();
 
@@ -203,6 +210,42 @@ public class TelegramBot extends TelegramLongPollingBot {
                 limits.getContextMessages());
 
         sendMessage(chatId, profile);
+    }
+
+    private void handleUsage(Update update) {
+        Long chatId = update.getMessage().getChatId();
+        Long telegramId = update.getMessage().getFrom().getId();
+        Optional<User> userOpt = userService.findByTelegramId(telegramId);
+
+        if (userOpt.isEmpty()) {
+            sendMessage(chatId, "Пожалуйста, сначала нажмите /start");
+            return;
+        }
+
+        User user = userOpt.get();
+        TariffProperties.PlanLimits limits = tariffService.getPlanLimits(user);
+        long messagesUsedToday = tariffService.getMessagesUsedToday(user);
+        long tokensToday = tariffService.getTokensUsedToday(user);
+        long tokensTotal = tariffService.getTokensUsedTotal(user);
+
+        String usage = String.format("""
+               📊 Использование
+
+               📨 Сообщений сегодня: %d / %d
+
+               🔤 Токенов сегодня: %d
+               🔤 Токенов всего: %d
+
+               🤖 Макс. токенов/запрос: %d
+               💬 Контекст: %d сообщений
+               """,
+                messagesUsedToday, limits.getMessagesPerDay(),
+                tokensToday,
+                tokensTotal,
+                limits.getMaxTokens(),
+                limits.getContextMessages());
+
+        sendMessage(chatId, usage);
     }
 
     private void handleStart(Update update) {

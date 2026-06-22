@@ -58,4 +58,13 @@ public class TariffService {
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
         return tokenUsageRepository.countByUserAndCreatedAtAfter(user, startOfDay);
     }
+
+    public long getTokensUsedToday(User user) {
+                LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
+                return tokenUsageRepository.sumTotalTokensByUserAndCreatedAtAfter(user, startOfDay);
+            }
+
+            public long getTokensUsedTotal(User user) {
+                return tokenUsageRepository.sumTotalTokensByUser(user);
+            }
 }
