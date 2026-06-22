@@ -13,6 +13,7 @@ import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import java.time.format.DateTimeFormatter;
 
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ public class TelegramBot extends TelegramLongPollingBot {
     private final MimoService mimoService;
     private final ChatMessageService chatMessageService;
     private final TariffService tariffService;
+    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     public TelegramBot(@Value("${telegram.bot.token}") String botToken,
                        @Value("${telegram.bot.username}") String botName,
@@ -97,6 +99,11 @@ public class TelegramBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text.startsWith("/user ")) {
+            handleUserInfo(update);
+            return;
+        }
+
         Long telegramId = update.getMessage().getFrom().getId();
         Optional<User> userOpt = userService.findByTelegramId(telegramId);
 
@@ -156,7 +163,9 @@ public class TelegramBot extends TelegramLongPollingBot {
         sendMessage(chatId, "🛠 Панель администратора\n\n" +
                 "/users — пользователи\n" +
                 "/stats — статистика\n" +
-                "/setplan <id> <FREE|PREMIUM|VIP> — сменить тариф");
+                "/setplan <id> <FREE|PREMIUM|VIP> — сменить тариф\n" +
+                "/user <id> — информация о пользователе");
+
     }
 
     private void handleUsers(Update update) {
@@ -277,6 +286,74 @@ public class TelegramBot extends TelegramLongPollingBot {
         sendMessage(chatId, usage);
     }
 
+    private void handleUserInfo(Update update) {
+        Long chatId = update.getMessage().getChatId();
+
+        if (!isAdmin(update)) {
+            sendMessage(chatId, "⛔ Нет доступа.");
+            return;
+        }
+
+        String[] parts = update.getMessage().getText().split("\\s+");
+        if (parts.length != 2) {
+            sendMessage(chatId, "Формат: /user <telegramId>");
+            return;
+        }
+
+        Long targetId;
+        try {
+            targetId = Long.parseLong(parts[1]);
+        } catch (NumberFormatException e) {
+            sendMessage(chatId, "⛔ Неверный ID.");
+            return;
+        }
+
+        Optional<User> userOpt = userService.findByTelegramId(targetId);
+        if (userOpt.isEmpty()) {
+            sendMessage(chatId, "⛔ Пользователь не найден.");
+            return;
+        }
+
+        User u = userOpt.get();
+        sendMessage(chatId, String.format("""
+               👤 Пользователь
+
+               🆔 Telegram ID: %d
+               👤 Имя: %s
+               👤 Username: %s
+
+               🛡 Роль: %s
+               🎯 Тариф: %s
+
+               📅 Зарегистрирован: %s
+               🕒 Последняя активность: %s
+               """,
+                u.getTelegramId(),
+                u.getFirstName() != null ? u.getFirstName() : "не задано",
+                u.getUsername() != null ? "@" + u.getUsername() : "не задан",
+                u.getRole(),
+                u.getSubscriptionPlan(),
+                u.getCreatedAt() != null ? u.getCreatedAt().format(DT_FMT) : "нет данных",
+                u.getLastActiveAt() != null ? u.getLastActiveAt().format(DT_FMT) : "нет данных"));
+    }
+
+    private void handleClear(Update update) {
+        Long chatId = update.getMessage().getChatId();
+        Long telegramId = update.getMessage().getFrom().getId();
+        Optional<User> userOpt = userService.findByTelegramId(telegramId);
+
+        if (userOpt.isEmpty()) {
+            sendMessage(chatId, "Пожалуйста, сначала нажмите /start");
+            return;
+        }
+
+        User user = userOpt.get();
+        chatMessageService.clearHistory(user);
+        sendMessage(chatId, "🧹 История диалога очищена.\nКонтекст сброшен.");
+    }
+
+
+
     private void handleSetPlan(Update update) {
         Long chatId = update.getMessage().getChatId();
 
@@ -284,6 +361,7 @@ public class TelegramBot extends TelegramLongPollingBot {
             sendMessage(chatId, "⛔ Нет доступа.");
             return;
         }
+
 
         String[] parts = update.getMessage().getText().split("\\s+");
         if (parts.length != 3) {
@@ -315,20 +393,7 @@ public class TelegramBot extends TelegramLongPollingBot {
         }
     }
 
-    private void handleClear(Update update) {
-        Long chatId = update.getMessage().getChatId();
-        Long telegramId = update.getMessage().getFrom().getId();
-        Optional<User> userOpt = userService.findByTelegramId(telegramId);
 
-        if (userOpt.isEmpty()) {
-            sendMessage(chatId, "Пожалуйста, сначала нажмите /start");
-            return;
-        }
-
-        User user = userOpt.get();
-        chatMessageService.clearHistory(user);
-        sendMessage(chatId, "🧹 История диалога очищена.\nКонтекст сброшен.");
-    }
 
     private void handleStart(Update update) {
         Long chatId = update.getMessage().getChatId();
