@@ -19,4 +19,7 @@ public interface TokenUsageRepository extends JpaRepository<TokenUsage, Long> {
 
             @Query("SELECT COALESCE(SUM(t.totalTokens), 0) FROM TokenUsage t WHERE t.user = :user")
     long sumTotalTokensByUser(@Param("user") User user);
+
+    @Query("SELECT COALESCE(SUM(t.totalTokens), 0) FROM TokenUsage t")
+    long sumTotalTokens();
 }

@@ -87,6 +87,16 @@ public class TelegramBot extends TelegramLongPollingBot {
             return;
         }
 
+        if ("/clear".equals(text)) {
+            handleClear(update);
+            return;
+        }
+
+        if (text.startsWith("/setplan ")) {
+            handleSetPlan(update);
+            return;
+        }
+
         Long telegramId = update.getMessage().getFrom().getId();
         Optional<User> userOpt = userService.findByTelegramId(telegramId);
 
@@ -145,7 +155,8 @@ public class TelegramBot extends TelegramLongPollingBot {
 
         sendMessage(chatId, "🛠 Панель администратора\n\n" +
                 "/users — пользователи\n" +
-                "/stats — статистика");
+                "/stats — статистика\n" +
+                "/setplan <id> <FREE|PREMIUM|VIP> — сменить тариф");
     }
 
     private void handleUsers(Update update) {
@@ -169,8 +180,26 @@ public class TelegramBot extends TelegramLongPollingBot {
         }
 
         long totalUsers = userService.countAllUsers();
+        long totalMessages = chatMessageService.countAll();
+        long totalTokens = tariffService.getTotalTokensUsed();
+        long freeUsers = userService.countBySubscriptionPlan(com.aihelper.entity.SubscriptionPlan.FREE);
+        long premiumUsers = userService.countBySubscriptionPlan(com.aihelper.entity.SubscriptionPlan.PREMIUM);
+        long vipUsers = userService.countBySubscriptionPlan(com.aihelper.entity.SubscriptionPlan.VIP);
         sendMessage(chatId, String.format(
-                "📊 Статистика\n\n👥 Пользователей: %d", totalUsers));
+                """
+               📊 Статистика
+
+               👥 Пользователей: %d
+
+               💬 Сообщений: %d
+               🔤 Токенов всего: %d
+
+               🆓 FREE: %d
+               ⭐ PREMIUM: %d
+               💎 VIP: %d
+               """,
+                totalUsers, totalMessages, totalTokens,
+                freeUsers, premiumUsers, vipUsers));
     }
 
     // ========================
@@ -246,6 +275,59 @@ public class TelegramBot extends TelegramLongPollingBot {
                 limits.getContextMessages());
 
         sendMessage(chatId, usage);
+    }
+
+    private void handleSetPlan(Update update) {
+        Long chatId = update.getMessage().getChatId();
+
+        if (!isAdmin(update)) {
+            sendMessage(chatId, "⛔ Нет доступа.");
+            return;
+        }
+
+        String[] parts = update.getMessage().getText().split("\\s+");
+        if (parts.length != 3) {
+            sendMessage(chatId, "Формат: /setplan <telegramId> <FREE|PREMIUM|VIP>");
+            return;
+        }
+
+        Long targetTelegramId;
+        try {
+            targetTelegramId = Long.parseLong(parts[1]);
+        } catch (NumberFormatException e) {
+            sendMessage(chatId, "⛔ Неверный ID.");
+            return;
+        }
+
+        com.aihelper.entity.SubscriptionPlan plan;
+        try {
+            plan = com.aihelper.entity.SubscriptionPlan.valueOf(parts[2].toUpperCase());
+        } catch (IllegalArgumentException e) {
+            sendMessage(chatId, "⛔ Неверный тариф. Доступные: FREE, PREMIUM, VIP");
+            return;
+        }
+
+        boolean updated = userService.setSubscriptionPlan(targetTelegramId, plan);
+        if (updated) {
+            sendMessage(chatId, "✅ Тариф пользователя " + targetTelegramId + " изменён на " + plan);
+        } else {
+            sendMessage(chatId, "⛔ Пользователь не найден.");
+        }
+    }
+
+    private void handleClear(Update update) {
+        Long chatId = update.getMessage().getChatId();
+        Long telegramId = update.getMessage().getFrom().getId();
+        Optional<User> userOpt = userService.findByTelegramId(telegramId);
+
+        if (userOpt.isEmpty()) {
+            sendMessage(chatId, "Пожалуйста, сначала нажмите /start");
+            return;
+        }
+
+        User user = userOpt.get();
+        chatMessageService.clearHistory(user);
+        sendMessage(chatId, "🧹 История диалога очищена.\nКонтекст сброшен.");
     }
 
     private void handleStart(Update update) {

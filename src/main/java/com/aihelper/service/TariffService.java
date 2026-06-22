@@ -67,4 +67,8 @@ public class TariffService {
             public long getTokensUsedTotal(User user) {
                 return tokenUsageRepository.sumTotalTokensByUser(user);
             }
+
+    public long getTotalTokensUsed() {
+        return tokenUsageRepository.sumTotalTokens();
+    }
 }

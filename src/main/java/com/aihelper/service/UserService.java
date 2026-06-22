@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -63,5 +64,22 @@ public class UserService {
 
     public long countAllUsers() {
         return userRepository.count();
+    }
+
+    public long countBySubscriptionPlan(SubscriptionPlan plan) {
+        return userRepository.countBySubscriptionPlan(plan);
+    }
+
+    @Transactional
+    public boolean setSubscriptionPlan(Long telegramId, SubscriptionPlan plan) {
+        Optional<User> userOpt = userRepository.findByTelegramId(telegramId);
+        if (userOpt.isEmpty()) {
+            return false;
+        }
+        User user = userOpt.get();
+        user.setSubscriptionPlan(plan);
+        userRepository.save(user);
+        log.info("User {} plan changed to {}", telegramId, plan);
+        return true;
     }
 }

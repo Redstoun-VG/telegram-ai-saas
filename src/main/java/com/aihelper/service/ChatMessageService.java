@@ -70,4 +70,14 @@ public class ChatMessageService {
                 messages.size(), user.getTelegramId());
         return messages;
     }
+
+    @Transactional
+    public void clearHistory(User user) {
+        chatMessageRepository.deleteByUser(user);
+        log.debug("Chat history cleared for user {}", user.getTelegramId());
+    }
+
+    public long countAll() {
+        return chatMessageRepository.count();
+    }
 }
