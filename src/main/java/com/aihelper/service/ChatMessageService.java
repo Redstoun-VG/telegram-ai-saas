@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Pageable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -50,8 +51,9 @@ public class ChatMessageService {
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, String>> buildContext(User user) {
-        List<ChatMessage> recent = chatMessageRepository.findTop10ByUserOrderByCreatedAtDesc(user);
+    public List<Map<String, String>> buildContext(User user, int contextSize) {
+                List<ChatMessage> recent = chatMessageRepository.findByUserOrderByCreatedAtDesc(
+                user, Pageable.ofSize(contextSize));
         Collections.reverse(recent);
 
         List<Map<String, String>> messages = new ArrayList<>();

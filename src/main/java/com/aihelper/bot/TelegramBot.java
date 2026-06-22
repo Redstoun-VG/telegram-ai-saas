@@ -90,7 +90,8 @@ public class TelegramBot extends TelegramLongPollingBot {
         try {
             chatMessageService.saveUserMessage(user, text);
 
-            List<Map<String, String>> context = chatMessageService.buildContext(user);
+            int contextSize = tariffService.getContextSize(user);
+            List<Map<String, String>> context = chatMessageService.buildContext(user, contextSize);
 
             String response = mimoService.ask(user, context);
 
